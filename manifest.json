@@ -1,0 +1,9 @@
+{
+  "name": "SATE Refrigeração",
+  "short_name": "SATE",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f9fbff",
+  "theme_color": "#082b61",
+  "icons": []
+}

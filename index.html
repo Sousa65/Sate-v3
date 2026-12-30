@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2545"><link rel="manifest" href="manifest.json"><title>SATE Refrigeração</title>
+<style>
+:root{--navy:#0b2545;--blue:#0a66c2;--bg:#f3f5f8;--line:#dde3ec;--muted:#5d6b80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:16px -apple-system,system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:2;background:var(--navy);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}main{max-width:720px;margin:auto;padding:16px}h2{font-size:21px;margin:4px 0 12px}h3{font-size:14px;margin:20px 0 6px;color:var(--muted)}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 13px;font-weight:600}
+.main{background:var(--blue);border-color:var(--blue);color:#fff}
+input,select,textarea{width:100%;min-width:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px;min-height:46px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:12px}label>*{margin-top:4px;color:var(--navy);font-weight:400;font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:10px}.chips button{white-space:nowrap;font-size:13px}
+.sum{font-size:14px;color:var(--muted);margin:16px 0 8px}
+.list{background:#fff;border:1px solid var(--line);border-radius:10px}.list:empty{display:none}
+details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{display:flex;gap:12px;padding:13px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+.d{width:44px;text-align:center;font-size:12px;color:var(--muted);flex:none}.d b{display:block;font-size:22px;color:var(--blue)}
+.t{flex:1;min-width:0;overflow-wrap:anywhere}.t small{display:block;color:var(--muted);margin-top:2px}
+.more{padding:0 13px 13px 69px;font-size:14px;overflow-wrap:anywhere;white-space:pre-line}.more div{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.empty{text-align:center;color:var(--muted);padding:28px}.page{display:none}.page.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;color:var(--muted)}nav button.on{color:var(--blue);background:#e8f1fb}
+#more button,#more input{margin-top:8px}
+</style></head><body>
+<header><b>SATE Refrigeração</b><button class="main" id="new">Novo serviço</button></header>
+<main>
+<section class="page on" id="search">
+<input id="q" type="search" placeholder="Nome do cliente ou serviço" aria-label="Buscar">
+<div class="two"><label>De<input type="date" id="from"></label><label>Até<input type="date" id="to"></label></div>
+<div class="chips"><button data-r="all">Tudo</button><button data-r="month">Este mês</button><button data-r="last">Mês passado</button><button data-r="year">Este ano</button></div>
+<p class="sum" id="sum"></p><div id="results"></div>
+</section>
+<section class="page" id="form"><h2 id="title"></h2><form id="f">
+<label>Cliente<input name="client" required list="names" autocomplete="off"></label><datalist id="names"></datalist>
+<label>O que foi feito<textarea name="work" required rows="3"></textarea></label>
+<div class="two"><label>Data<input name="date" type="date" required></label><label>Situação<select name="status"><option>Concluído</option><option>Agendado</option><option>Em andamento</option><option>Cancelado</option></select></label></div>
+<div class="two"><label>Valor (R$)<input name="value" type="number" min="0" step="0.01" inputmode="decimal"></label><label>Pagamento<select name="payment"><option>Pendente</option><option>Pago</option><option>Não se aplica</option></select></label></div>
+<label>Telefone<input name="phone" type="tel"></label><label>Endereço<input name="address"></label>
+<label>Próxima revisão<input name="returnDate" type="date"></label><label>Observações<textarea name="notes" rows="2"></textarea></label>
+<p><button class="main">Salvar serviço</button> <button type="button" data-go="search">Cancelar</button></p></form></section>
+<section class="page" id="agenda"><h2>Agenda</h2><div id="next"></div></section>
+<section class="page" id="more"><h2>Backup dos dados</h2><p>Os serviços ficam salvos só neste aparelho. Baixe um backup com frequência.</p>
+<button class="main" id="bk">Baixar backup</button> <button id="csv">Baixar planilha (CSV)</button>
+<h3>Restaurar um backup (substitui os dados atuais)</h3><input type="file" id="file" accept=".json,application/json"></section>
+</main>
+<nav><button class="on" data-go="search">Serviços</button><button data-go="agenda">Agenda</button><button data-go="more">Backup</button></nav>
+<script>
+const KEY='sate_refrigeracao_v3',$=id=>document.getElementById(id),F=$('f');
+function load(){const keys=[KEY,...Object.keys(localStorage).filter(k=>k!==KEY&&k.startsWith('sate'))];
+for(const k of keys){const s=localStorage.getItem(k);if(s===null)continue;try{const d=JSON.parse(s),a=Array.isArray(d)?d:d.records;if(Array.isArray(a))return a}catch(e){}}return []}
+let records=load(),editing=null;
+const save=()=>localStorage.setItem(KEY,JSON.stringify(records));
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const br=v=>v?v.split('-').reverse().join('/'):'';
+const monthName=v=>v?new Date(v.slice(0,7)+'-15T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'Sem data';
+function row(r){const d=r.date||'';return `<details><summary><span class="d"><b>${d.slice(8)||'-'}</b>${d?br(d).slice(3,5)+'/'+d.slice(2,4):''}</span><span class="t"><strong>${esc(r.client)}</strong><small>${esc(r.work)}</small></span></summary><div class="more">${esc([br(d)+' · '+(r.status||''),money(r.value)+' · '+(r.payment||''),r.type,r.phone,r.address,r.technician&&'Técnico: '+r.technician,r.returnDate&&'Revisão: '+br(r.returnDate),r.notes].filter(Boolean).join('\n'))}<div><button data-edit="${esc(r.id)}">Editar</button><button data-client="${esc(r.client)}">Ver tudo deste cliente</button><button data-del="${esc(r.id)}">Excluir</button></div></div></details>`}
+const list=a=>`<div class="list">${a.map(row).join('')}</div>`;
+function render(){const q=norm($('q').value),a=$('from').value,b=$('to').value;
+const found=records.filter(r=>norm([r.client,r.work,r.phone,r.address,r.notes,r.type].join(' ')).includes(q)&&(!a||r.date>=a)&&(!b||r.date&&r.date<=b)).sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+const total=p=>money(found.filter(r=>r.payment===p&&r.status!=='Cancelado').reduce((s,r)=>s+Number(r.value||0),0));
+$('sum').textContent=`${found.length} serviço(s) · Recebido ${total('Pago')} · Pendente ${total('Pendente')}`;
+const g={};found.forEach(r=>(g[monthName(r.date)]??=[]).push(r));
+$('results').innerHTML=Object.entries(g).map(([m,l])=>`<h3>${m}</h3>${list(l)}`).join('')||'<p class="empty">Nenhum serviço encontrado. Confira o nome ou toque em “Tudo”.</p>';
+const today=iso(new Date()),open=records.filter(r=>r.status==='Agendado'||r.status==='Em andamento').sort((x,y)=>(x.date||'').localeCompare(y.date||'')),ret=records.filter(r=>r.returnDate>=today).sort((x,y)=>x.returnDate.localeCompare(y.returnDate));
+$('next').innerHTML=(open.length?'<h3>Atendimentos em aberto</h3>'+list(open):'')+(ret.length?'<h3>Próximas revisões</h3>'+list(ret.map(r=>({...r,date:r.returnDate,status:'Revisão'}))):'')||'<p class="empty">Nada agendado.</p>';
+$('names').innerHTML=[...new Set(records.map(r=>r.client))].map(n=>`<option value="${esc(n)}">`).join('')}
+function go(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===id));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.go===id));render();scrollTo(0,0)}
+function open_(r){editing=r||null;F.reset();$('title').textContent=r?'Editar serviço':'Novo serviço';
+for(const el of F.elements)if(el.name){if(r)el.value=r[el.name]??''}
+if(!r)F.date.value=iso(new Date());go('form')}
+F.onsubmit=e=>{e.preventDefault();const o={...editing,...Object.fromEntries(new FormData(F))};o.value=Number(o.value)||0;o.client=o.client.trim();o.work=o.work.trim();
+if(editing)records=records.map(r=>r.id===editing.id?o:r);else records.unshift({id:Date.now(),...o});save();go('search')};
+$('new').onclick=()=>open_();
+document.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,find=id=>records.find(r=>String(r.id)===id);
+if(d.go)go(d.go);if(d.edit)open_(find(d.edit));
+if(d.del&&confirm('Excluir este serviço?')){records=records.filter(r=>String(r.id)!==d.del);save();render()}
+if(d.client){$('q').value=d.client;$('from').value=$('to').value='';go('search')}
+if(d.r){const n=new Date(),y=n.getFullYear(),m=n.getMonth();const p={all:['',''],month:[new Date(y,m,1),new Date(y,m+1,0)],last:[new Date(y,m-1,1),new Date(y,m,0)],year:[new Date(y,0,1),new Date(y,11,31)]}[d.r];[$('from').value,$('to').value]=p.map(x=>x&&iso(x));render()}};
+['q','from','to'].forEach(i=>$(i).oninput=render);
+function download(text,type,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$('bk').onclick=()=>download(JSON.stringify({app:'SATE Refrigeração',version:3,records},null,2),'application/json','backup-sate-'+iso(new Date())+'.json');
+$('csv').onclick=()=>{const k=['client','work','date','status','value','payment','phone','address','returnDate','notes','type','technician'],h=['Cliente','Serviço','Data','Situação','Valor','Pagamento','Telefone','Endereço','Revisão','Observações','Tipo','Técnico'];
+download('\ufeff'+[h,...records.map(r=>k.map(x=>r[x]??''))].map(l=>l.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv','servicos-sate.csv')};
+$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),a=Array.isArray(d)?d:d.records;if(!Array.isArray(a))throw 0;if(confirm(`Substituir os dados atuais por ${a.length} registro(s)?`)){records=a;save();go('search')}}catch(x){alert('Não foi possível ler esse backup.')}e.target.value=''};
+render();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
